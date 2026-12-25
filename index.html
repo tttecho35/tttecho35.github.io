@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>TTT 35</title>
+    <meta name="theme-color" content="#141415" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <link rel="icon" href="./icon.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="preload" href="rolls.jpg" as="image" fetchpriority="high" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <button id="light" aria-label="补光灯"></button
+        ><b class="logo">TTT <i>35</i></b
+        ><button id="settings" aria-label="设置"></button>
+      </header>
+      <div id="finder">
+        <canvas id="screen"></canvas>
+        <div id="curtain"></div>
+        <span id="lampHint" role="status"></span>
+        <div id="grid"></div>
+        <div id="level"></div>
+        <button id="selfieFrame" hidden aria-label="切换自拍构图">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="2" width="14" height="20" rx="3" />
+          </svg>
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+          </svg>
+        </button>
+        <button id="resumePreview" hidden>轻点恢复取景</button>
+        <div id="gate">
+          <img src="icon.png" alt="TTT 35" />
+          <button id="enable">开启相机</button
+          ><button id="choose">从相册导入</button>
+          <div id="hint">照片仅保存在本机</div>
+        </div>
+      </div>
+      <footer>
+        <section id="tools"></section>
+        <div id="deck">
+          <button id="film">
+            <span id="filmCode"></span><span id="filmName"></span
+            ><span class="notch"></span></button
+          ><button id="album" aria-label="照片集"></button>
+          <button
+            id="surprise"
+            aria-label="盲盒模式"
+            role="switch"
+            aria-checked="false"
+          >
+            <span class="sliderBody" aria-hidden="true">
+              <span class="sliderLug"><i></i><i></i><i></i></span>
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M4 6h2c5 0 7 12 12 12h2m-4-4 4 4-4 4M4 18h2c2 0 3-2 4-4m4-5c1-2 2-3 4-3h2m-4-4 4 4-4 4"
+                />
+              </svg> </span
+            ><span class="sliderLabel">盲盒</span>
+          </button>
+          <div id="cluster">
+            <output id="magnification"></output>
+            <div id="zoom"></div>
+            <button id="snap" aria-label="拍照">
+              <span aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </footer>
+      <aside id="sheet" hidden></aside>
+      <div id="toast" role="status"></div>
+    </main>
+    <video playsinline autoplay muted></video
+    ><input id="files" hidden type="file" accept="image/*" multiple />
+    <script src="qrcode.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
