@@ -1,4 +1,4 @@
-const cache = "ttt35-v19";
+const cache = "ttt35-v20";
 self.oninstall = (e) =>
   e.waitUntil(
     caches

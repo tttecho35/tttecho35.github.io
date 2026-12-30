@@ -1896,7 +1896,7 @@ const usage = () => cache.reduce((a, x) => a + x.size + x.thumb.length, 0);
 
 let backCamera = false,
   releaseCamera;
-function panel(label, back = home, action = el("", "　　")) {
+function panel(label, back = home, action = el("", "　　"), animate = true) {
   clearTimeout(timer);
   $("#toast").textContent = "";
   albumMarker.classList.remove("visible");
@@ -1930,14 +1930,15 @@ function panel(label, back = home, action = el("", "　　")) {
     nav = el("", "", "nav");
   nav.append(btn("‹ 返回", back), el("", label, "b"), action);
   sheet.replaceChildren(nav, pad);
-  motion(
-    pad,
-    [
-      { opacity: 0.5, transform: "translateY(8px)" },
-      { opacity: 1, transform: "none" },
-    ],
-    185,
-  );
+  if (animate)
+    motion(
+      pad,
+      [
+        { opacity: 0.5, transform: "translateY(8px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      185,
+    );
   return pad;
 }
 function home() {
@@ -2916,17 +2917,32 @@ function gallery() {
         "p",
       ),
     );
+  const picks = new Map();
+  let batch, selectAll;
+  function updatePicks() {
+    batch = list.filter((x) => selection.has(x.key));
+    selectAll.textContent = "全选 " + batch.length;
+    const order = new Map();
+    for (const key of selection) order.set(key, String(order.size + 1));
+    for (const [key, { button, badge }] of picks) {
+      const number = order.get(key) || "";
+      if (badge.textContent === number) continue;
+      badge.textContent = number;
+      button.classList.toggle("sel", !!number);
+      button.setAttribute("aria-pressed", String(!!number));
+    }
+  }
   if (selecting) {
-    let batch = list.filter((x) => selection.has(x.key));
+    selectAll = btn("全选", () => {
+      selection = new Set(
+        batch.length === list.length ? [] : list.map((x) => x.key),
+      );
+      updatePicks();
+    });
     page.append(
       box(
         "row",
-        btn("全选 " + batch.length, () => {
-          selection = new Set(
-            batch.length === list.length ? [] : list.map((x) => x.key),
-          );
-          gallery();
-        }),
+        selectAll,
         btn(
           "套用胶卷",
           () =>
@@ -2980,11 +2996,9 @@ function gallery() {
     let b = btn(
       "",
       () => {
-        if (!selecting) return edit(x, true, b.getBoundingClientRect());
-        let y = sheet.scrollTop;
+        if (!selecting) return edit(x, true, b.getBoundingClientRect(), list);
         selection.has(x.key) ? selection.delete(x.key) : selection.add(x.key);
-        gallery();
-        sheet.scrollTop = y;
+        updatePicks();
       },
       selection.has(x.key) ? "sel" : "",
     );
@@ -3023,11 +3037,13 @@ function gallery() {
       );
     else {
       b.setAttribute("aria-pressed", String(selection.has(x.key)));
-      const index = [...selection].indexOf(x.key);
-      tile.append(el("pickNumber", index < 0 ? "" : String(index + 1)));
+      const badge = el("pickNumber");
+      picks.set(x.key, { button: b, badge });
+      tile.append(badge);
     }
     tiles.append(tile);
   }
+  if (selecting) updatePicks();
   page.append(
     el(
       "storageTip",
@@ -3162,11 +3178,21 @@ async function writeEdit(x, o, img) {
     throw e;
   }
 }
-async function edit(x, view = false, origin = null) {
+async function edit(
+  x,
+  view = false,
+  origin = null,
+  sequence = [],
+  direction = 0,
+) {
+  const index = sequence.findIndex((item) => item.key === x.key);
   let page = panel(
     view ? "照片" : "编辑",
     gallery,
-    btn(view ? "编辑" : "完成", () => (view ? edit(x) : finishEdit())),
+    btn(view ? "编辑" : "完成", () =>
+      view ? edit(x, false, null, sequence) : finishEdit(),
+    ),
+    !direction,
   );
   const action = sheet.querySelector("nav button:last-child");
   const stage = page,
@@ -3176,6 +3202,15 @@ async function edit(x, view = false, origin = null) {
   // canvas in exactly the same box, independent of the controls' height.
   page = el("stageScroll");
   stage.append(head, page);
+  if (direction)
+    motion(
+      head,
+      [
+        { transform: "translateX(" + direction * 56 + "px)" },
+        { transform: "none" },
+      ],
+      190,
+    );
   action.disabled = true;
   const pending = new Image();
   pending.src = x.thumb;
@@ -3300,9 +3335,41 @@ async function edit(x, view = false, origin = null) {
     if (!press.moving && Math.hypot(press.x - e.clientX, dy) < 7) return;
     press.moving = true;
     clearTimeout(press.timer);
-    page.scrollTop = press.top + dy;
+    const dx = e.clientX - press.x;
+    press.axis ??=
+      view &&
+      index >= 0 &&
+      sequence.length > 1 &&
+      Math.abs(dx) > Math.abs(dy) * 1.2
+        ? "x"
+        : "y";
+    if (press.axis === "y") page.scrollTop = press.top + dy;
+    else if (!lessMotion.matches) {
+      const resistance = sequence[index - Math.sign(dx)] ? 0.55 : 0.13;
+      c.style.transform = "translateX(" + dx * resistance + "px)";
+    }
   };
-  c.onpointerup = c.onpointercancel = c.onlostpointercapture = endCompare;
+  function finishGesture(e) {
+    if (!press || press.id !== e.pointerId) return;
+    const dx = e.clientX - press.x;
+    const step = -Math.sign(dx);
+    const next = sequence[index + step];
+    const navigate =
+      e.type === "pointerup" &&
+      press.axis === "x" &&
+      Math.abs(dx) >= Math.min(65, c.clientWidth * 0.15) &&
+      Math.abs(dx) > Math.abs(e.clientY - press.y) &&
+      next;
+    endCompare();
+    if (navigate && stage.isConnected) {
+      edit(next, true, null, sequence, step).catch(fail);
+    } else if (c.style.transform) {
+      const transform = c.style.transform;
+      c.style.transform = "";
+      motion(c, [{ transform }, { transform: "none" }], 160);
+    }
+  }
+  c.onpointerup = c.onpointercancel = c.onlostpointercapture = finishGesture;
   c.oncontextmenu = (e) => e.preventDefault();
   const group = el("fixedRuler");
   head.append(c, group);
@@ -3318,7 +3385,10 @@ async function edit(x, view = false, origin = null) {
           x.h +
           " · " +
           (x.size / 1e6).toFixed(2) +
-          " MB · 长按看原片",
+          " MB · 长按看原片" +
+          (sequence.length > 1
+            ? " · " + (index + 1) + " / " + sequence.length
+            : ""),
         "p",
       ),
     );
@@ -3342,7 +3412,7 @@ async function edit(x, view = false, origin = null) {
           "移回待导出",
           async () => {
             await markExport([x], false);
-            if (page.isConnected) edit(x, true);
+            if (page.isConnected) edit(x, true, null, sequence);
           },
           "undoExport",
         ),
@@ -3364,8 +3434,10 @@ async function edit(x, view = false, origin = null) {
           temp = temp.filter((a) => a !== x);
           albumIcon();
           if (libraryUnavailable) loadPhotos().catch(() => {});
-          if (page.isConnected) edit(rest, true);
-          else refreshOpenAlbum();
+          if (page.isConnected) {
+            if (index >= 0) sequence[index] = rest;
+            edit(rest, true, null, sequence);
+          } else refreshOpenAlbum();
         },
         "full",
       );
@@ -3454,7 +3526,7 @@ async function edit(x, view = false, origin = null) {
     page.inert = head.inert = true;
     try {
       if (JSON.stringify(o) !== initial) await writeEdit(x, o, img);
-      if (stage.isConnected) await edit(x, true);
+      if (stage.isConnected) await edit(x, true, null, sequence);
     } finally {
       if (stage.isConnected) {
         action.disabled = nav.firstChild.disabled = false;
